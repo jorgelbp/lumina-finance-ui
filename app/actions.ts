@@ -101,19 +101,56 @@ export async function updatePendingBalance(formData: FormData) {
   if (!hasSupabaseEnv()) return;
 
   const id = String(formData.get("id") ?? "");
-  const currentBalance = toNumber(formData.get("current_balance"));
+  const nextBalance = Math.max(toNumber(formData.get("current_balance")), 0);
   const lastPaymentDate =
     String(formData.get("last_payment_date") ?? "").trim() || new Date().toISOString();
 
   if (!id) return;
 
-  const status = currentBalance <= 0 ? "paid" : "pending";
-
   const supabase = createSupabaseServerClient();
+  const { data: existing, error: existingError } = await supabase
+    .from("transactions")
+    .select("*")
+    .eq("id", id)
+    .eq("type", "pending")
+    .maybeSingle();
+
+  if (existingError || !existing) return;
+
+  const previousBalance = Math.max(
+    Number(existing.current_balance ?? existing.total_amount ?? existing.amount ?? 0),
+    0,
+  );
+  const currentTotal = Math.max(
+    Number(existing.total_amount ?? existing.amount ?? previousBalance),
+    0,
+  );
+
+  if (nextBalance < previousBalance) {
+    const collectedAmount = previousBalance - nextBalance;
+
+    await supabase.from("transactions").insert({
+      type: "income",
+      name: existing.name,
+      concept: `Pending collection: ${existing.concept}`,
+      amount: collectedAmount,
+      total_amount: null,
+      current_balance: null,
+      open_date: lastPaymentDate,
+      last_payment_date: null,
+      status: null,
+      notes: existing.notes,
+    });
+  }
+
+  const nextTotal = nextBalance > currentTotal ? nextBalance : currentTotal;
+  const status = nextBalance <= 0 ? "paid" : "pending";
+
   await supabase
     .from("transactions")
     .update({
-      current_balance: Math.max(currentBalance, 0),
+      current_balance: nextBalance,
+      total_amount: nextTotal,
       last_payment_date: lastPaymentDate,
       status,
     })
@@ -129,14 +166,56 @@ export async function markPendingAsPaid(formData: FormData) {
   if (!id) return;
 
   const supabase = createSupabaseServerClient();
+  const { data: existing, error: existingError } = await supabase
+    .from("transactions")
+    .select("*")
+    .eq("id", id)
+    .eq("type", "pending")
+    .maybeSingle();
+
+  if (existingError || !existing) return;
+
+  const remaining = Math.max(
+    Number(existing.current_balance ?? existing.total_amount ?? existing.amount ?? 0),
+    0,
+  );
+  const paymentDate = new Date().toISOString();
+
+  if (remaining > 0) {
+    await supabase.from("transactions").insert({
+      type: "income",
+      name: existing.name,
+      concept: `Pending collection completed: ${existing.concept}`,
+      amount: remaining,
+      total_amount: null,
+      current_balance: null,
+      open_date: paymentDate,
+      last_payment_date: null,
+      status: null,
+      notes: existing.notes,
+    });
+  }
+
   await supabase
     .from("transactions")
     .update({
       current_balance: 0,
       status: "paid",
-      last_payment_date: new Date().toISOString(),
+      last_payment_date: paymentDate,
     })
     .eq("id", id);
+
+  revalidateFinanceViews();
+}
+
+export async function deleteTransaction(formData: FormData) {
+  if (!hasSupabaseEnv()) return;
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  const supabase = createSupabaseServerClient();
+  await supabase.from("transactions").delete().eq("id", id);
 
   revalidateFinanceViews();
 }

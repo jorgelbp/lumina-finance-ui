@@ -5,7 +5,7 @@ import {
   TransactionFilters,
   TransactionType,
 } from "@/lib/types";
-import { getCurrentMonth, getTransactionDisplayAmount, getTransactionTimestamp } from "@/lib/utils";
+import { getCurrentMonth, getTransactionTimestamp } from "@/lib/utils";
 
 type QueryResult = {
   metrics: DashboardMetrics;
@@ -46,12 +46,7 @@ function buildMetrics(transactions: Transaction[], month: string): DashboardMetr
 
     const total = transaction.total_amount ?? transaction.amount;
     const remaining = transaction.current_balance ?? total;
-    const paidAmount = transaction.status === "paid" ? total : Math.max(total - remaining, 0);
-
     totalPending += transaction.status === "paid" ? 0 : remaining;
-    currentBalance -= paidAmount;
-
-    if (isInSelectedMonth(timestamp, month)) monthlyExpenses += paidAmount;
   }
 
   return {

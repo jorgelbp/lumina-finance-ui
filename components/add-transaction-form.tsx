@@ -34,17 +34,21 @@ const transactionTypes: Array<{
   },
 ];
 
-export function AddTransactionForm() {
-  const [type, setType] = useState<TransactionType>("income");
+export function AddTransactionForm({
+  initialType = "income",
+}: {
+  initialType?: TransactionType;
+}) {
+  const [type, setType] = useState<TransactionType>(initialType);
   const [state, formAction] = useActionState(createTransaction, defaultState);
 
   useEffect(() => {
     if (state.success) {
       const form = document.getElementById("transaction-form") as HTMLFormElement | null;
       form?.reset();
-      setType("income");
+      setType(initialType);
     }
-  }, [state.success]);
+  }, [initialType, state.success]);
 
   return (
     <form

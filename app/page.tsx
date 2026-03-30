@@ -58,14 +58,14 @@ export default async function HomePage() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <QuickActionCard
-            href="/add"
+            href="/add?type=income"
             label="Add income"
             caption="Log cash in"
             tone="income"
             icon={<ArrowDownCircle className="h-6 w-6" />}
           />
           <QuickActionCard
-            href="/add"
+            href="/add?type=expense"
             label="Add expense"
             caption="Record spend"
             tone="expense"
